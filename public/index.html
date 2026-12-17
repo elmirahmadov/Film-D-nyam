@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Birlikte İzle</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <section id="home">
+    <div class="home-wrap">
+      <p class="eyebrow">Özel gösterim</p>
+      <h1>Aynı anda,<br>aynı kare.</h1>
+      <p class="lede">Bir oda aç, Bunny’deki filmin bağlantısını koy. Yönetici başlatır ve durdurur; herkes aynı anda izler, yanında yazışır.</p>
+      <p id="home-error" class="form-error" hidden></p>
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab is-on" data-tab="create" role="tab" aria-selected="true">Oda aç</button>
+          <button type="button" class="tab" data-tab="join" role="tab" aria-selected="false">Odaya gir</button>
+        </div>
+        <form id="create-form">
+          <label>Görünen ad
+            <input class="field" id="create-name" name="name" maxlength="24" required autocomplete="nickname">
+          </label>
+          <label>Film adı
+            <input class="field" id="create-title" name="title" maxlength="120" required placeholder="Gece gösterimi">
+          </label>
+          <label>Bunny video bağlantısı
+            <input class="field" id="create-url" name="videoUrl" type="url" maxlength="4000" required placeholder="https://vz-xxxx.b-cdn.net/…/playlist.m3u8" spellcheck="false">
+          </label>
+          <p class="hint">HLS için <strong>playlist.m3u8</strong>, MP4 için <strong>play_720p.mp4</strong> veya dosyanın doğrudan adresi. iframe ve oynatıcı sayfası aynı kareyi tutamaz.</p>
+          <p id="create-error" class="form-error" hidden></p>
+          <button class="primary" type="submit">Odayı oluştur</button>
+        </form>
+        <form id="join-form" hidden>
+          <label>Görünen ad
+            <input class="field" id="join-name" name="name" maxlength="24" required autocomplete="nickname">
+          </label>
+          <label>Oda kodu
+            <input class="field" id="join-code" name="code" maxlength="12" required autocapitalize="characters" spellcheck="false" placeholder="AB12CD">
+          </label>
+          <label>Yönetici anahtarı <span class="optional">isteğe bağlı</span>
+            <input class="field" id="join-token" name="token" autocomplete="off" spellcheck="false">
+          </label>
+          <p id="join-error" class="form-error" hidden></p>
+          <button class="primary" type="submit">Odaya gir</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="room" hidden>
+    <header class="topbar">
+      <div class="topbar-title">
+        <p class="brand">Birlikte İzle</p>
+        <h1 id="room-title" class="room-title">Film</h1>
+      </div>
+      <div class="top-actions">
+        <span id="sync-pill" class="pill" data-state="wait">Bağlanıyor</span>
+        <button type="button" id="room-code" class="code-btn" title="Davet linkini kopyala">······</button>
+        <span id="viewer-count" class="count">0 kişi</span>
+        <button type="button" id="leave-btn" class="ghost">Ayrıl</button>
+      </div>
+    </header>
+
+    <div id="stage" class="stage">
+      <div id="screen" class="screen">
+        <video id="video" playsinline webkit-playsinline preload="auto"></video>
+        <button type="button" id="screen-hit" class="screen-hit" data-admin="false" aria-label="Filmi başlat veya durdur"></button>
+        <div id="screen-overlay" class="screen-overlay" data-mode="loading">
+          <h2 id="overlay-title">Film</h2>
+          <p id="overlay-text">Bağlanılıyor…</p>
+          <button type="button" id="overlay-action" class="primary" hidden>İzlemeye başla</button>
+        </div>
+      </div>
+      <div class="transport">
+        <div class="timeline">
+          <div class="timeline-track">
+            <div id="buffered" class="timeline-buffered"></div>
+            <div id="played" class="timeline-played"></div>
+          </div>
+          <input id="seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Film konumu">
+        </div>
+        <div class="transport-row">
+          <button type="button" id="play" class="icon-btn play" data-state="paused" disabled aria-label="Oynat">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+          <span class="time"><span id="time-current">0:00</span> / <span id="time-duration">0:00</span></span>
+          <p id="viewer-note" class="viewer-note">Oynatma ve sarma yöneticiye ait. Ses senin.</p>
+          <div class="transport-spacer"></div>
+          <button type="button" id="mute" class="icon-btn" aria-label="Sesi kapat">
+            <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a4.5 4.5 0 0 0-2.5-4.03v8.06A4.5 4.5 0 0 0 15.5 12z"/></svg>
+            <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.2 3 2.3-2.3-1.4-1.4L14.8 10.6 12.5 8.3l-1.4 1.4 2.3 2.3-2.3 2.3 1.4 1.4 2.3-2.3 2.3 2.3 1.4-1.4z"/></svg>
+          </button>
+          <input id="volume" class="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Ses düzeyi">
+          <button type="button" id="fullscreen" class="icon-btn" aria-label="Tam ekran">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 14H5v5h5v-2H7v-3zm0-4h2V7h3V5H5v5zm10 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+          </button>
+        </div>
+        <div id="admin-tools" class="admin-tools" hidden>
+          <button type="button" id="change-video" class="ghost">Filmi değiştir</button>
+          <button type="button" id="show-key" class="ghost">Anahtarı göster</button>
+          <button type="button" id="forget-admin" class="ghost">Yöneticiliği bırak</button>
+          <button type="button" id="close-room" class="ghost danger">Odayı kapat</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="chat">
+      <div class="chat-head">
+        <h2>Sohbet</h2>
+      </div>
+      <div id="viewer-row" class="viewer-row"></div>
+      <div id="chat-log" class="chat-log" aria-live="polite">
+        <p class="chat-empty">Sohbet burada başlar.</p>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" class="field" maxlength="500" placeholder="Bir şey yaz" autocomplete="off" enterkeyhint="send" aria-label="Mesaj">
+        <button class="primary send" type="submit">Gönder</button>
+      </form>
+    </aside>
+
+    <div id="name-gate" class="name-gate" hidden>
+      <form id="gate-form" class="gate-card">
+        <p class="eyebrow">Odaya gir</p>
+        <h2 id="gate-film">Film</h2>
+        <label>Görünen ad
+          <input class="field" id="gate-name" maxlength="24" required autocomplete="nickname">
+        </label>
+        <label>Yönetici anahtarı <span class="optional">isteğe bağlı</span>
+          <input class="field" id="gate-token" autocomplete="off" spellcheck="false">
+        </label>
+        <p id="gate-error" class="form-error" hidden></p>
+        <button class="primary" type="submit">Gir</button>
+        <a class="text-link" href="#/">Ana sayfaya dön</a>
+      </form>
+    </div>
+
+    <dialog id="key-dialog">
+      <p class="eyebrow">Yönetici anahtarı</p>
+      <h2>Bu anahtarı sakla</h2>
+      <p class="hint">Oda kodu <strong id="key-code"></strong>. Anahtar bu tarayıcıda duruyor. Başka bir cihazdan filmi sen başlatacaksan onu da gir.</p>
+      <p id="key-value" class="key-box"></p>
+      <div class="dialog-actions">
+        <button type="button" id="copy-key" class="ghost">Kopyala</button>
+        <button type="button" class="primary" onclick="this.closest('dialog').close()">Tamam</button>
+      </div>
+    </dialog>
+
+    <dialog id="video-dialog">
+      <form id="video-form">
+        <p class="eyebrow">Yönetici</p>
+        <h2>Filmi değiştir</h2>
+        <label>Film adı
+          <input class="field" id="next-title" maxlength="120">
+        </label>
+        <label>Yeni Bunny bağlantısı
+          <input class="field" id="next-url" type="url" maxlength="4000" required spellcheck="false" placeholder="https://….m3u8 veya .mp4">
+        </label>
+        <p class="hint">Herkes başa döner ve film durur. Yönetici yeniden başlatır.</p>
+        <p id="video-error" class="form-error" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" onclick="this.closest('dialog').close()">Vazgeç</button>
+          <button class="primary" type="submit">Kaydet</button>
+        </div>
+      </form>
+    </dialog>
+  </section>
+
+  <div id="toasts"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
