@@ -344,7 +344,7 @@ export async function renderRoom(code) {
       if (err || typeof serverNow !== 'number' || !alive()) return;
       const now = Date.now();
       const rtt = now - sent;
-      if (rtt > 1500) return;
+      if (rtt > 5000) return;
       sync.setClockOffset(serverNow - (sent + now) / 2);
     });
   }
@@ -391,7 +391,7 @@ export async function renderRoom(code) {
           setSync('Eşitleniyor', 'wait');
           return;
         }
-        setSync(Math.abs(drift) > 1.5 ? 'Eşitleniyor' : 'Eşitlendi', Math.abs(drift) > 1.5 ? 'wait' : 'ok');
+        setSync(Math.abs(drift) > 3 ? 'Eşitleniyor' : 'Eşitlendi', Math.abs(drift) > 3 ? 'wait' : 'ok');
       },
     });
     sync.start();

@@ -1,5 +1,23 @@
-// The server clock is the only timeline. Admin actions move that clock;
-// every player catches up to it instead of trusting its own playback.
+// The server clock is the only timeline. Small gaps are eased with playback
+// speed. A hard seek only happens when someone is genuinely far behind,
+// because seeking a Bunny file every second makes the picture jump.
+export function planCorrection({ drift, status, acceptedError = 0, canSeek = false, readyState = 0 }) {
+  const extra = drift - acceptedError;
+  const gap = Math.abs(extra);
+  if (status !== 'playing') {
+    return {
+      rate: 1,
+      seek: canSeek && readyState >= 2 && gap > 1.25,
+    };
+  }
+  if (canSeek && (gap > 12 || (gap > 2.5 && readyState >= 3))) {
+    return { rate: 1, seek: true };
+  }
+  if (gap < 0.25) return { rate: 1, seek: false };
+  if (gap < 1.5) return { rate: extra > 0 ? 0.99 : 1.01, seek: false };
+  return { rate: extra > 0 ? 0.985 : 1.015, seek: false };
+}
+
 export function createSync(video) {
   let playback = null;
   let clockOffset = 0;
@@ -10,7 +28,8 @@ export function createSync(video) {
   let playAttemptUntil = 0;
   let holdUntil = 0;
   let endedSent = false;
-  let hls = false;
+  let acceptedError = 0;
+  let roughClockSet = false;
   let timer = 0;
   let onVisible = null;
   let hooks = {
@@ -43,21 +62,30 @@ export function createSync(video) {
   }
 
   function noteServerNow(stamp) {
-    if (hasPing || typeof stamp !== 'number') return;
+    if (hasPing || roughClockSet || typeof stamp !== 'number') return;
     clockOffset = stamp - Date.now();
+    roughClockSet = true;
+  }
+
+  function setRate(rate) {
+    if (Math.abs(video.playbackRate - rate) < 0.005) return;
+    video.playbackRate = rate;
   }
 
   function seekTo(target) {
     if (seeking) return;
     seeking = true;
+    acceptedError = 0;
     beginApply();
     const release = () => {
       seeking = false;
-      seekLockUntil = Date.now() + 700;
+      seekLockUntil = Date.now() + 3500;
       endApply();
     };
     const onSeeked = () => {
       video.removeEventListener('seeked', onSeeked);
+      const landed = video.currentTime - expected();
+      acceptedError = Math.abs(landed) > 3 ? 0 : landed;
       release();
     };
     video.addEventListener('seeked', onSeeked);
@@ -95,28 +123,31 @@ export function createSync(video) {
     }
 
     const drift = video.currentTime - target;
-    hooks.onDrift?.(drift, playback.status);
-    const threshold = hls ? 0.8 : 0.4;
+    const plan = planCorrection({
+      drift,
+      status: playback.status,
+      acceptedError,
+      canSeek: !seeking && Date.now() > seekLockUntil,
+      readyState: video.readyState,
+    });
+    hooks.onDrift?.(drift - acceptedError, playback.status);
 
     if (playback.status === 'paused') {
-      if (video.playbackRate !== 1) video.playbackRate = 1;
+      setRate(1);
       if (!video.paused) {
         beginApply();
         video.pause();
         endApply();
       }
-      if (Math.abs(drift) > 0.25 && !seeking && Date.now() > seekLockUntil) seekTo(target);
+      if (plan.seek) seekTo(target);
       return;
     }
 
-    if (Math.abs(drift) > threshold && !seeking && Date.now() > seekLockUntil) {
-      if (video.playbackRate !== 1) video.playbackRate = 1;
+    if (plan.seek) {
+      setRate(1);
       seekTo(target);
-    } else if (!seeking && Math.abs(drift) > 0.12) {
-      const rate = 1 - Math.max(-0.5, Math.min(0.5, drift)) * 0.08;
-      video.playbackRate = Math.max(0.96, Math.min(1.04, rate));
-    } else if (video.playbackRate !== 1) {
-      video.playbackRate = 1;
+    } else if (!seeking) {
+      setRate(plan.rate);
     }
 
     if (video.paused && !seeking && Date.now() > playAttemptUntil) {
@@ -135,6 +166,7 @@ export function createSync(video) {
     noteServerNow(next.serverNow);
     if (seqChanged) {
       endedSent = false;
+      acceptedError = 0;
       holdUntil = 0;
     }
     hooks.onState?.(playback);
@@ -147,7 +179,7 @@ export function createSync(video) {
       if (document.visibilityState === 'visible') tick();
     };
     document.addEventListener('visibilitychange', onVisible);
-    timer = window.setInterval(tick, 250);
+    timer = window.setInterval(tick, 500);
     tick();
   }
 
@@ -160,12 +192,17 @@ export function createSync(video) {
   return {
     setPlayback,
     setClockOffset(offset) {
-      hasPing = true;
-      clockOffset = offset;
+      if (!Number.isFinite(offset)) return;
+      if (!hasPing) {
+        clockOffset = offset;
+        hasPing = true;
+        return;
+      }
+      const delta = offset - clockOffset;
+      if (Math.abs(delta) > 1000) return;
+      clockOffset += delta * 0.2;
     },
-    setHls(value) {
-      hls = Boolean(value);
-    },
+    setHls() {},
     setHooks(next) {
       hooks = { ...hooks, ...next };
     },
