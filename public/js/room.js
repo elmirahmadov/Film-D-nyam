@@ -387,11 +387,10 @@ export async function renderRoom(code) {
       onState: (playback) => paintTransport(playback.status),
       onDrift: (drift) => {
         if (!socket?.connected) return;
-        if (video.readyState < 2) {
-          setSync('Eşitleniyor', 'wait');
-          return;
-        }
-        setSync(Math.abs(drift) > 3 ? 'Eşitleniyor' : 'Eşitlendi', Math.abs(drift) > 3 ? 'wait' : 'ok');
+        if (video.readyState < 2) return;
+        const far = Math.abs(drift) > 8;
+        if (far && syncPill.dataset.state !== 'wait') setSync('Eşitleniyor', 'wait');
+        if (!far && syncPill.dataset.state !== 'ok') setSync('Eşitlendi', 'ok');
       },
     });
     sync.start();
@@ -494,14 +493,18 @@ export async function renderRoom(code) {
     if (ok) hideOverlay();
   }, { signal });
 
+  let userAdjustedSeek = false;
   seek.addEventListener('pointerdown', () => {
-    if (admin) scrubbing = true;
+    if (!admin) return;
+    scrubbing = true;
+    userAdjustedSeek = true;
   }, { signal });
   seek.addEventListener('input', () => {
     if (scrubbing) updateTimeline();
   }, { signal });
   seek.addEventListener('change', () => {
-    if (!admin) return;
+    if (!admin || !userAdjustedSeek) return;
+    userAdjustedSeek = false;
     scrubbing = false;
     sendControl('seek', Number(seek.value));
   }, { signal });

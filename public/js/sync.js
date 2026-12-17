@@ -1,21 +1,23 @@
 // The server clock is the only timeline. Small gaps are eased with playback
 // speed. A hard seek only happens when someone is genuinely far behind,
 // because seeking a Bunny file every second makes the picture jump.
-export function planCorrection({ drift, status, acceptedError = 0, canSeek = false, readyState = 0 }) {
+export function planCorrection({
+  drift,
+  status,
+  acceptedError = 0,
+  canSeek = false,
+  seekable = false,
+  giveUp = false,
+}) {
   const extra = drift - acceptedError;
   const gap = Math.abs(extra);
+  const allowSeek = canSeek && seekable && !giveUp;
   if (status !== 'playing') {
-    return {
-      rate: 1,
-      seek: canSeek && readyState >= 2 && gap > 1.25,
-    };
+    return { rate: 1, seek: allowSeek && gap > 5 };
   }
-  if (canSeek && (gap > 12 || (gap > 2.5 && readyState >= 3))) {
-    return { rate: 1, seek: true };
-  }
-  if (gap < 0.25) return { rate: 1, seek: false };
-  if (gap < 1.5) return { rate: extra > 0 ? 0.99 : 1.01, seek: false };
-  return { rate: extra > 0 ? 0.985 : 1.015, seek: false };
+  if (allowSeek && gap > 4) return { rate: 1, seek: true };
+  if (gap < 0.35) return { rate: 1, seek: false };
+  return { rate: extra > 0 ? 0.995 : 1.005, seek: false };
 }
 
 export function createSync(video) {
@@ -29,6 +31,8 @@ export function createSync(video) {
   let holdUntil = 0;
   let endedSent = false;
   let acceptedError = 0;
+  let seekFailures = 0;
+  let giveUp = false;
   let roughClockSet = false;
   let timer = 0;
   let onVisible = null;
@@ -72,34 +76,58 @@ export function createSync(video) {
     video.playbackRate = rate;
   }
 
+  function timeIsSeekable(time) {
+    if (!Number.isFinite(time) || time < 0) return false;
+    const ranges = video.seekable;
+    if (!ranges || ranges.length === 0) return false;
+    for (let i = 0; i < ranges.length; i += 1) {
+      const start = ranges.start(i);
+      const end = ranges.end(i);
+      if (end - start < 1) continue;
+      if (time >= start && time <= end + 0.25) return true;
+    }
+    return false;
+  }
+
   function seekTo(target) {
-    if (seeking) return;
+    if (seeking || giveUp || !timeIsSeekable(target)) return;
+    const before = video.currentTime;
     seeking = true;
-    acceptedError = 0;
     beginApply();
-    const release = () => {
+    let settled = false;
+    const finish = (landed) => {
+      if (settled) return;
+      settled = true;
       seeking = false;
-      seekLockUntil = Date.now() + 3500;
+      const missed = !Number.isFinite(landed) || Math.abs(landed) > 2 || Math.abs(video.currentTime - before) < 0.35;
+      if (missed && Math.abs(target - before) > 2) {
+        seekFailures += 1;
+        acceptedError = Number.isFinite(landed) ? landed : before - target;
+        seekLockUntil = Date.now() + 8000;
+        if (seekFailures >= 2) giveUp = true;
+      } else {
+        seekFailures = 0;
+        acceptedError = 0;
+        seekLockUntil = Date.now() + 2500;
+      }
       endApply();
     };
     const onSeeked = () => {
       video.removeEventListener('seeked', onSeeked);
-      const landed = video.currentTime - expected();
-      acceptedError = Math.abs(landed) > 3 ? 0 : landed;
-      release();
+      finish(video.currentTime - expected());
     };
     video.addEventListener('seeked', onSeeked);
     try {
       video.currentTime = Math.max(0, target);
     } catch {
       video.removeEventListener('seeked', onSeeked);
-      release();
+      finish(video.currentTime - expected());
       return;
     }
     setTimeout(() => {
       if (!seeking) return;
       video.removeEventListener('seeked', onSeeked);
-      release();
+      finish(video.currentTime - expected());
     }, 2000);
   }
 
@@ -109,7 +137,7 @@ export function createSync(video) {
 
     const target = expected();
     const duration = video.duration;
-    const atEnd = Number.isFinite(duration) && duration > 1 && target >= duration - 0.25;
+    const atEnd = Number.isFinite(duration) && duration > 60 && target >= duration - 0.4;
     if (atEnd && playback.status === 'playing') {
       if (video.currentTime < duration - 0.5 && !seeking && Date.now() > seekLockUntil) {
         seekTo(Math.max(0, duration - 0.05));
@@ -128,7 +156,8 @@ export function createSync(video) {
       status: playback.status,
       acceptedError,
       canSeek: !seeking && Date.now() > seekLockUntil,
-      readyState: video.readyState,
+      seekable: timeIsSeekable(target),
+      giveUp,
     });
     hooks.onDrift?.(drift - acceptedError, playback.status);
 
@@ -150,8 +179,9 @@ export function createSync(video) {
       setRate(plan.rate);
     }
 
-    if (video.paused && !seeking && Date.now() > playAttemptUntil) {
-      playAttemptUntil = Date.now() + 1500;
+    if (video.ended || seeking || Date.now() < playAttemptUntil) return;
+    if (video.paused) {
+      playAttemptUntil = Date.now() + 3000;
       beginApply();
       video.play().catch(() => hooks.onBlocked?.()).finally(endApply);
     }
@@ -167,6 +197,8 @@ export function createSync(video) {
     if (seqChanged) {
       endedSent = false;
       acceptedError = 0;
+      seekFailures = 0;
+      giveUp = false;
       holdUntil = 0;
     }
     hooks.onState?.(playback);
