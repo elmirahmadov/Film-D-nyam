@@ -1,6 +1,6 @@
 # Birlikte İzle
 
-Yönetici bir oda açar, Bunny’deki filmin bağlantısını koyar. Odadakiler aynı anda aynı kareyi izler. Filmi yalnızca yönetici başlatır, durdurur ve sarar. Herkes kendi sesini ayarlar ve sohbet eder.
+Herkes adıyla giriş yapar. Odayı yalnızca yönetici açar; diğerleri kodla katılır. Bunny’deki film aynı anda izlenir. Filmi yalnızca yönetici başlatır, durdurur ve sarar. Herkes kendi sesini ayarlar ve sohbet eder.
 
 ## Çalıştır
 
@@ -32,13 +32,13 @@ Token koruması açıksa imzalı adresin tamamını yapıştır. Süre, film bit
 
 ## Odada
 
-1. Yönetici odayı oluşturur ve bir kez gösterilen anahtarı saklar. Anahtar bu tarayıcıda da durur.
-2. Davet linkini veya 6 haneli kodu paylaşır.
+1. Herkes önce adıyla giriş yapar. Yönetici adı şifre ister.
+2. Yönetici odayı oluşturur. Davet linkini veya 6 haneli kodu paylaşır.
 3. Yönetici oynatır. Herkes sunucudaki süreye kilitlenir; geride kalan veya öne geçen oynatıcı kendini eşitler.
 4. İzleyici oynatma düğmesini, sarma çubuğunu ve kısayolları kullanamaz.
 5. Sohbet anlıktır. Ses ve tam ekran kişiye özeldir.
 
-Yönetici anahtarı `data/rooms.json` içindedir. O dosyayı paylaşma. Sunucu kapanırsa film, kaldığı yerin yakınında duraklar; herkes çıkınca da durur.
+Oda kayıtları `data/rooms.json` içindedir. O dosyayı paylaşma. Sunucu kapanırsa film, kaldığı yerin yakınında duraklar; herkes çıkınca da durur. Yönetici oturumu sunucu yeniden açılınca yenilenir.
 
 ## Render’a koyma
 

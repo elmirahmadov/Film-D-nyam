@@ -8,48 +8,91 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Great+Vibes&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
-  <section id="home">
-    <div class="home-wrap">
-      <p class="eyebrow">Özel gösterim</p>
-      <h1>Aynı anda,<br>aynı kare.</h1>
-      <p class="lede">Bir oda aç, Bunny’deki filmin bağlantısını koy. Yönetici başlatır ve durdurur; herkes aynı anda izler, yanında yazışır.</p>
-      <p id="home-error" class="form-error" hidden></p>
-      <div class="panel">
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab is-on" data-tab="create" role="tab" aria-selected="true">Oda aç</button>
-          <button type="button" class="tab" data-tab="join" role="tab" aria-selected="false">Odaya gir</button>
+  <div class="bg-mesh" aria-hidden="true"></div>
+  <div class="orb orb-a" aria-hidden="true"></div>
+  <div class="orb orb-b" aria-hidden="true"></div>
+
+  <header class="site-nav" id="site-nav">
+    <a class="brand-lockup" href="#/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path fill="currentColor" d="M12 8.5v15l12-7.5-12-7.5z"/></svg>
+      </span>
+      <span class="brand-text">Birlikte <em>İzle</em></span>
+    </a>
+    <div class="nav-user" id="nav-user" hidden>
+      <span id="nav-name" class="nav-name"></span>
+      <span id="nav-role" class="nav-role" hidden>Yönetici</span>
+      <button type="button" id="logout-btn" class="ghost">Çıkış</button>
+    </div>
+  </header>
+
+  <section id="login">
+    <div class="auth-stage">
+      <div class="auth-card">
+        <div class="auth-head">
+          <div class="auth-logo" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path fill="currentColor" d="M12 8.5v15l12-7.5-12-7.5z"/></svg>
+          </div>
+          <p class="eyebrow">Özel gösterim</p>
+          <h1>Hoş geldin</h1>
+          <p class="lede">Salona girmek için adını yaz. Aynı anda, aynı karede buluşalım.</p>
         </div>
-        <form id="create-form">
-          <label>Görünen ad
-            <input class="field" id="create-name" name="name" maxlength="24" required autocomplete="nickname">
+        <form id="login-form">
+          <label>Adın
+            <input class="field" id="login-name" name="name" maxlength="24" required autocomplete="nickname" placeholder="Adını yaz">
           </label>
-          <label>Film adı
-            <input class="field" id="create-title" name="title" maxlength="120" required placeholder="Gece gösterimi">
+          <label id="password-wrap" hidden>Yönetici şifresi
+            <input class="field" id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Şifreni yaz">
           </label>
-          <label>Bunny video bağlantısı
-            <input class="field" id="create-url" name="videoUrl" type="url" maxlength="4000" required placeholder="https://vz-xxxx.b-cdn.net/…/playlist.m3u8" spellcheck="false">
-          </label>
-          <p class="hint">HLS için <strong>playlist.m3u8</strong>, MP4 için <strong>play_720p.mp4</strong> veya dosyanın doğrudan adresi. iframe ve oynatıcı sayfası aynı kareyi tutamaz.</p>
-          <p id="create-error" class="form-error" hidden></p>
-          <button class="primary" type="submit">Odayı oluştur</button>
+          <p id="login-error" class="form-error" hidden></p>
+          <button class="primary" type="submit">Giriş yap</button>
         </form>
-        <form id="join-form" hidden>
-          <label>Görünen ad
-            <input class="field" id="join-name" name="name" maxlength="24" required autocomplete="nickname">
-          </label>
-          <label>Oda kodu
-            <input class="field" id="join-code" name="code" maxlength="12" required autocapitalize="characters" spellcheck="false" placeholder="AB12CD">
-          </label>
-          <label>Yönetici anahtarı <span class="optional">isteğe bağlı</span>
-            <input class="field" id="join-token" name="token" autocomplete="off" spellcheck="false">
-          </label>
-          <p id="join-error" class="form-error" hidden></p>
-          <button class="primary" type="submit">Odaya gir</button>
-        </form>
+        <p class="auth-status"><span></span> Salon hazır</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="lobby" hidden>
+    <div class="lobby-wrap">
+      <p class="eyebrow">Özel gösterim</p>
+      <h1>Aynı anda,<br><span class="gradient-text">aynı kare.</span></h1>
+      <p class="lede" id="lobby-lede">Bir odaya katıl, filmi birlikte izle, yanında yazış.</p>
+      <p id="home-error" class="form-error" hidden></p>
+
+      <div class="lobby-grid">
+        <article class="panel create-panel" id="create-panel" hidden>
+          <p class="eyebrow">Yönetici</p>
+          <h2>Oda aç</h2>
+          <p class="hint">Bunny’deki filmin bağlantısını koy. Oynatmayı sen yönetirsin.</p>
+          <form id="create-form">
+            <label>Film adı
+              <input class="field" id="create-title" name="title" maxlength="120" required placeholder="Gece gösterimi">
+            </label>
+            <label>Bunny video bağlantısı
+              <input class="field" id="create-url" name="videoUrl" type="url" maxlength="4000" required placeholder="https://vz-xxxx.b-cdn.net/…/playlist.m3u8" spellcheck="false">
+            </label>
+            <p class="hint">HLS için <strong>playlist.m3u8</strong>, MP4 için <strong>play_720p.mp4</strong> veya dosyanın doğrudan adresi. iframe ve oynatıcı sayfası aynı kareyi tutamaz.</p>
+            <p id="create-error" class="form-error" hidden></p>
+            <button class="primary" type="submit">Odayı oluştur</button>
+          </form>
+        </article>
+
+        <article class="panel">
+          <p class="eyebrow">Davet</p>
+          <h2>Odaya gir</h2>
+          <p class="hint">Sana verilen 6 haneli kodu yaz. Film başlayınca herkes aynı karede olur.</p>
+          <form id="join-form">
+            <label>Oda kodu
+              <input class="field" id="join-code" name="code" maxlength="12" required autocapitalize="characters" spellcheck="false" placeholder="AB12CD">
+            </label>
+            <p id="join-error" class="form-error" hidden></p>
+            <button class="primary" type="submit">Odaya gir</button>
+          </form>
+        </article>
       </div>
     </div>
   </section>
@@ -105,8 +148,6 @@
         </div>
         <div id="admin-tools" class="admin-tools" hidden>
           <button type="button" id="change-video" class="ghost">Filmi değiştir</button>
-          <button type="button" id="show-key" class="ghost">Anahtarı göster</button>
-          <button type="button" id="forget-admin" class="ghost">Yöneticiliği bırak</button>
           <button type="button" id="close-room" class="ghost danger">Odayı kapat</button>
         </div>
       </div>
@@ -125,33 +166,6 @@
         <button class="primary send" type="submit">Gönder</button>
       </form>
     </aside>
-
-    <div id="name-gate" class="name-gate" hidden>
-      <form id="gate-form" class="gate-card">
-        <p class="eyebrow">Odaya gir</p>
-        <h2 id="gate-film">Film</h2>
-        <label>Görünen ad
-          <input class="field" id="gate-name" maxlength="24" required autocomplete="nickname">
-        </label>
-        <label>Yönetici anahtarı <span class="optional">isteğe bağlı</span>
-          <input class="field" id="gate-token" autocomplete="off" spellcheck="false">
-        </label>
-        <p id="gate-error" class="form-error" hidden></p>
-        <button class="primary" type="submit">Gir</button>
-        <a class="text-link" href="#/">Ana sayfaya dön</a>
-      </form>
-    </div>
-
-    <dialog id="key-dialog">
-      <p class="eyebrow">Yönetici anahtarı</p>
-      <h2>Bu anahtarı sakla</h2>
-      <p class="hint">Oda kodu <strong id="key-code"></strong>. Anahtar bu tarayıcıda duruyor. Başka bir cihazdan filmi sen başlatacaksan onu da gir.</p>
-      <p id="key-value" class="key-box"></p>
-      <div class="dialog-actions">
-        <button type="button" id="copy-key" class="ghost">Kopyala</button>
-        <button type="button" class="primary" onclick="this.closest('dialog').close()">Tamam</button>
-      </div>
-    </dialog>
 
     <dialog id="video-dialog">
       <form id="video-form">
@@ -172,6 +186,39 @@
       </form>
     </dialog>
   </section>
+
+  <div id="gul-stage" class="gul-stage" hidden>
+    <div class="gul-rays" aria-hidden="true"></div>
+    <div class="gul-glow" aria-hidden="true"></div>
+    <div class="gul-petals" id="gul-petals" aria-hidden="true"></div>
+    <div class="gul-sparkles" id="gul-sparkles" aria-hidden="true"></div>
+    <div class="gul-inner">
+      <p class="gul-kicker">Bu gece senin için</p>
+      <div class="gul-name-wrap">
+        <span class="gul-flourish left" aria-hidden="true">❀</span>
+        <h1 class="gul-name" id="gul-name">Gül</h1>
+        <span class="gul-flourish right" aria-hidden="true">❀</span>
+      </div>
+      <p class="gul-line" id="gul-line">Elmir sana çok değer veriyor</p>
+      <div class="letter-scene" id="letter-scene">
+        <div class="envelope" id="envelope" aria-hidden="true">
+          <div class="envelope-back"></div>
+          <div class="envelope-flap"></div>
+          <div class="envelope-front"></div>
+          <div class="envelope-seal">E</div>
+        </div>
+        <article class="letter" id="gul-letter">
+          <p class="letter-from">Elmir’den</p>
+          <h2>Sevgili Gül,</h2>
+          <p>Adını yazdığın anda bu salon biraz daha aydınlandı. Gül, senin yerin burada ayrı.</p>
+          <p>Elmir sana çok değer veriyor. Bunu içinden geçirmek yetmedi; bu yüzden bu mektup ekrana geldi.</p>
+          <p>Gülüşün, adın, varlığın… Hepsi onun için kıymetli. İyi ki varsın. İyi ki geldin.</p>
+          <p class="letter-sign">Seni düşünen,<br>Elmir</p>
+        </article>
+      </div>
+      <button type="button" class="primary gul-continue" id="gul-continue">Mektubu kalbime koy ve içeri gir</button>
+    </div>
+  </div>
 
   <div id="toasts"></div>
   <script src="/socket.io/socket.io.js"></script>

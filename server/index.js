@@ -4,7 +4,8 @@ import os from 'os';
 import path from 'path';
 import { Server } from 'socket.io';
 import { fileURLToPath } from 'url';
-import { normalizeCode, tokensMatch } from './playback.js';
+import { createAuth } from './auth.js';
+import { normalizeCode } from './playback.js';
 import { createStore } from './rooms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,7 @@ function reply(ack, payload) {
 export async function start({ port = 3000, dataFile = defaultDataFile } = {}) {
   const store = createStore(dataFile);
   store.load();
+  const auth = createAuth();
 
   const app = express();
   app.disable('x-powered-by');
@@ -41,8 +43,31 @@ export async function start({ port = 3000, dataFile = defaultDataFile } = {}) {
     res.json({ ok: true });
   });
 
+  app.post('/api/auth/login', (req, res) => {
+    const result = auth.login(req.body || {}, req.ip || '');
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    auth.logout(req.body?.token);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/auth/me', (req, res) => {
+    const session = auth.sessionOf(req.get('x-session') || req.query.token);
+    if (!session) return res.status(401).json({ ok: false, error: 'Oturum bulunamadı.' });
+    res.json({ ok: true, name: session.name, isAdmin: session.isAdmin });
+  });
+
   app.post('/api/rooms', (req, res) => {
-    const result = store.createRoom(req.body || {});
+    const session = auth.sessionOf(req.body?.sessionToken || req.get('x-session'));
+    if (!session?.isAdmin) {
+      return res.status(403).json({ ok: false, error: 'Odayı yalnızca yönetici açabilir.' });
+    }
+    const result = store.createRoom({
+      ...(req.body || {}),
+      adminName: session.name,
+    });
     res.status(result.ok ? 201 : 400).json(result);
   });
 
@@ -122,11 +147,13 @@ export async function start({ port = 3000, dataFile = defaultDataFile } = {}) {
           }
         }
 
-        const isAdmin = tokensMatch(payload.adminToken, room.adminToken);
+        const session = auth.sessionOf(payload.sessionToken);
+        if (!session) return reply(ack, { ok: false, error: 'Önce adınla giriş yap.' });
+        const isAdmin = Boolean(session.isAdmin);
         const result = store.joinViewer(code, {
           sessionId: payload.sessionId,
           socketId: socket.id,
-          name: payload.name,
+          name: session.name,
           isAdmin,
         });
         if (!result.ok) return reply(ack, result);

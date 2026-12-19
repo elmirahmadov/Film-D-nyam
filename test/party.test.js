@@ -53,13 +53,42 @@ test('watch party keeps playback with the admin and delivers chat', async () => 
 
   try {
     const base = `http://127.0.0.1:${ctx.port}`;
+    const guestLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ege' }),
+    });
+    const guest = await guestLogin.json();
+    assert.equal(guest.ok, true);
+    assert.equal(guest.isAdmin, false);
+
+    const guestCreate = await fetch(`${base}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'İzinsiz',
+        videoUrl: 'https://vz-test.b-cdn.net/abc/playlist.m3u8',
+        sessionToken: guest.token,
+      }),
+    });
+    assert.equal(guestCreate.status, 403);
+
+    const adminLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'whoiselmry', password: 'Elmir123ase!' }),
+    });
+    const adminAuth = await adminLogin.json();
+    assert.equal(adminAuth.ok, true);
+    assert.equal(adminAuth.isAdmin, true);
+
     const rejected = await fetch(`${base}/api/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title: 'Yanlış',
         videoUrl: 'https://iframe.mediadelivery.net/embed/9/abc',
-        adminName: 'Ada',
+        sessionToken: adminAuth.token,
       }),
     });
     assert.equal(rejected.status, 400);
@@ -70,7 +99,7 @@ test('watch party keeps playback with the admin and delivers chat', async () => 
       body: JSON.stringify({
         title: 'Gece gösterimi',
         videoUrl: 'https://vz-test.b-cdn.net/abc/playlist.m3u8',
-        adminName: 'Ada',
+        sessionToken: adminAuth.token,
       }),
     });
     const created = await createdResponse.json();
@@ -84,10 +113,18 @@ test('watch party keeps playback with the admin and delivers chat', async () => 
 
     await Promise.all([connected(admin), connected(viewer), connected(stranger)]);
 
+    const strangerLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Deniz' }),
+    });
+    const strangerAuth = await strangerLogin.json();
+
     const adminJoin = await emitAck(admin, 'join', {
       code: created.code,
-      name: 'Ada',
+      name: 'whoiselmry',
       sessionId: 'admin-session-1',
+      sessionToken: adminAuth.token,
       adminToken: created.adminToken,
     });
     assert.equal(adminJoin.ok, true);
@@ -98,6 +135,7 @@ test('watch party keeps playback with the admin and delivers chat', async () => 
       code: created.code,
       name: 'Ege',
       sessionId: 'viewer-session-1',
+      sessionToken: guest.token,
       adminToken: '',
     });
     assert.equal(viewerJoin.state.you.isAdmin, false);
@@ -106,6 +144,7 @@ test('watch party keeps playback with the admin and delivers chat', async () => 
       code: created.code,
       name: 'Deniz',
       sessionId: 'stranger-session-1',
+      sessionToken: strangerAuth.token,
       adminToken: 'not-the-key',
     });
     assert.equal(strangerJoin.state.you.isAdmin, false);

@@ -2,13 +2,11 @@ import { getRoom } from './api.js';
 import { createPlayer, mediaErrorText } from './player.js';
 import { createSync } from './sync.js';
 import {
-  clearToken,
+  getAuthToken,
   getName,
   getSessionId,
   getToken,
   getVolume,
-  setName,
-  setToken,
   setVolume,
 } from './storage.js';
 import { clockLabel, fmtTime, nameHue, toast } from './ui.js';
@@ -56,7 +54,6 @@ export async function renderRoom(code) {
   const roomCode = document.getElementById('room-code');
   const viewerCount = document.getElementById('viewer-count');
   const syncPill = document.getElementById('sync-pill');
-  const nameGate = document.getElementById('name-gate');
   const chatLog = document.getElementById('chat-log');
   const seek = document.getElementById('seek');
   const played = document.getElementById('played');
@@ -296,30 +293,6 @@ export async function renderRoom(code) {
     sync.setPlayback(state.playback);
     ready = true;
     for (const msg of pendingChats.splice(0)) addMessage(msg);
-    const tried = sessionStorage.getItem('bi:triedToken');
-    if (tried === code) {
-      sessionStorage.removeItem('bi:triedToken');
-      if (!admin) toast('Anahtar uyuşmadı. İzleyici olarak girildi.');
-    }
-    const rawKey = sessionStorage.getItem('bi:showKey');
-    if (rawKey) {
-      sessionStorage.removeItem('bi:showKey');
-      try {
-        const data = JSON.parse(rawKey);
-        if (data.code === code) showKeyDialog();
-      } catch {
-        // Ignore a broken one-time prompt.
-      }
-    }
-  }
-
-  function showKeyDialog() {
-    const token = getToken(code);
-    if (!token) return;
-    document.getElementById('key-code').textContent = code;
-    document.getElementById('key-value').textContent = token;
-    const dialog = document.getElementById('key-dialog');
-    if (!dialog.open) dialog.showModal();
   }
 
   async function sendJoin() {
@@ -327,6 +300,7 @@ export async function renderRoom(code) {
       code,
       name: currentName,
       sessionId: getSessionId(),
+      sessionToken: getAuthToken(),
       adminToken: getToken(code),
     });
     if (!alive()) return;
@@ -358,7 +332,6 @@ export async function renderRoom(code) {
       return;
     }
     currentName = name;
-    nameGate.hidden = true;
     setSync('Bağlanıyor', 'wait');
     showOverlay('loading', { title: roomTitle.textContent || 'Film', text: 'Odaya bağlanılıyor…' });
 
@@ -432,25 +405,6 @@ export async function renderRoom(code) {
     socket.connect();
     pingTimer = window.setInterval(ping, 4000);
   }
-
-  document.getElementById('gate-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = document.getElementById('gate-name').value.trim();
-    const error = document.getElementById('gate-error');
-    if (!name) {
-      error.hidden = false;
-      error.textContent = 'Görünen adını yaz.';
-      return;
-    }
-    error.hidden = true;
-    setName(name);
-    const token = document.getElementById('gate-token').value.trim();
-    if (token) {
-      setToken(code, token);
-      sessionStorage.setItem('bi:triedToken', code);
-    }
-    startSession(name);
-  }, { signal });
 
   document.getElementById('leave-btn').addEventListener('click', () => {
     if (!socket?.connected) {
@@ -554,23 +508,6 @@ export async function renderRoom(code) {
     if (alive() && !result.ok && result.error) toast(result.error);
   }, { signal });
 
-  document.getElementById('show-key').addEventListener('click', showKeyDialog, { signal });
-  document.getElementById('copy-key').addEventListener('click', async () => {
-    const token = document.getElementById('key-value').textContent;
-    try {
-      await navigator.clipboard.writeText(token);
-      toast('Yönetici anahtarı kopyalandı');
-    } catch {
-      toast('Anahtar kopyalanamadı.');
-    }
-  }, { signal });
-
-  document.getElementById('forget-admin').addEventListener('click', () => {
-    if (!confirm('Bu tarayıcıdaki yönetici anahtarı silinsin mi?')) return;
-    clearToken(code);
-    location.reload();
-  }, { signal });
-
   document.getElementById('chat-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = document.getElementById('chat-input');
@@ -636,7 +573,6 @@ export async function renderRoom(code) {
     const info = await getRoom(code, signal);
     if (!alive()) return;
     roomTitle.textContent = info.title;
-    document.getElementById('gate-film').textContent = info.title;
     roomCode.textContent = code;
   } catch (error) {
     if (!alive() || error.name === 'AbortError') return;
@@ -646,6 +582,9 @@ export async function renderRoom(code) {
   }
 
   const savedName = getName();
-  if (savedName) startSession(savedName);
-  else nameGate.hidden = false;
+  if (savedName && getAuthToken()) startSession(savedName);
+  else {
+    sessionStorage.setItem('bi:pendingRoom', code);
+    location.hash = '#/';
+  }
 }

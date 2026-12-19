@@ -2,6 +2,8 @@ const NAME = 'bi:name';
 const SID = 'bi:sid';
 const TOKENS = 'bi:tokens';
 const VOLUME = 'bi:volume';
+const SESSION = 'bi:session';
+const ADMIN = 'bi:admin';
 
 function readJson(key) {
   try {
@@ -26,6 +28,26 @@ export function getName() {
 
 export function setName(name) {
   localStorage.setItem(NAME, name);
+}
+
+export function getAuthToken() {
+  return localStorage.getItem(SESSION) || '';
+}
+
+export function isAdmin() {
+  return localStorage.getItem(ADMIN) === '1';
+}
+
+export function setAuth({ name, token, isAdmin: admin }) {
+  setName(name || '');
+  localStorage.setItem(SESSION, token || '');
+  localStorage.setItem(ADMIN, admin ? '1' : '0');
+}
+
+export function clearAuth() {
+  localStorage.removeItem(NAME);
+  localStorage.removeItem(SESSION);
+  localStorage.removeItem(ADMIN);
 }
 
 export function getToken(code) {
@@ -54,4 +76,17 @@ export function getVolume() {
 
 export function setVolume(value) {
   localStorage.setItem(VOLUME, String(value));
+}
+
+export function foldName(name) {
+  return String(name || '').trim().toLocaleLowerCase('tr-TR');
+}
+
+export function isAdminName(name) {
+  return foldName(name) === 'whoiselmry';
+}
+
+export function isGulName(name) {
+  const folded = foldName(name);
+  return folded === 'gül' || folded === 'gul';
 }
